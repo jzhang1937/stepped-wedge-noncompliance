@@ -26,7 +26,6 @@ data <- re_mitt %>% mutate(time = as.numeric(time) - 1) %>%
 
 # Extract relevant covariates and the treatment.
 # intervention is the treatment
-# Extract smaller set of relevant covariates and the treatment based on PI input
 relevant <- c("treatment","D","outcome","cluster","age","mari_cat","admi_cat","elixscore_ahrq","sample_dem","sample_esrd","sample_copd","mITT_TimeSince1st","enrolled_icu", "period")
 
 clean_data <- cbind(data[,relevant])

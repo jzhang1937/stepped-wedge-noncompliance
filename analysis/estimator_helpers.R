@@ -1,9 +1,8 @@
 library(clubSandwich)
 library(lme4)
-library(MASS) # Ensure the MASS package is loaded
+library(MASS) 
 library(dplyr)
 # helpers for the estimator functions
-
 # (linear) regression adjustment function using pre and post data.
 reg_adjust_HT <- function(data) {
   # find pre and post rollout
@@ -11,8 +10,8 @@ reg_adjust_HT <- function(data) {
   post_rollout <- max(data$period)
   
   # subset based on pre and post.
-  data0 <- data %>% dplyr::filter(period == pre_rollout) %>% dplyr::select(-c(period,treatment,cluster)) 
-  data1 <- data %>% dplyr::filter(period == post_rollout) %>% dplyr::select(-c(period,treatment,cluster)) 
+  data0 <- data %>% dplyr::filter(period == pre_rollout) |> dplyr::select(-c(period,treatment,cluster)) 
+  data1 <- data %>% dplyr::filter(period == post_rollout) |> dplyr::select(-c(period,treatment,cluster)) 
   # run regression for treated
   model1 <- lm(outcome ~ ., data = data1 )
   
@@ -35,8 +34,8 @@ reg_adjust_HT <- function(data) {
 reg_adjust_HT_full <- function(data) {
   data <- data %>% mutate(period = as.factor(period))
   # subset based on treatment
-  data0 <- data %>% dplyr::filter(treatment == 0) %>% dplyr::select(-c(treatment,cluster)) 
-  data1 <- data %>% dplyr::filter(treatment == 1) %>% dplyr::select(-c(treatment,cluster)) 
+  data0 <- data %>% dplyr::filter(treatment == 0) |> dplyr::select(-c(treatment,cluster)) 
+  data1 <- data %>% dplyr::filter(treatment == 1) |> dplyr::select(-c(treatment,cluster)) 
   # run regression for treated
   model1 <- lm(outcome ~ ., data = data1 )
   
@@ -207,7 +206,7 @@ plug_in_cov <- function(data, residual, weights, I, J, I_tr_seq, I_ct_seq, I_a) 
   data$res_x <- residual
   data$weights <- weights
   
-  # calculate \bar{u}_j(1) and \bar{u}_j(0)
+  # calculate u_j(1) and u_j(0)
   u1_list <- lapply(1:J, function(x) weighted.mean(data$res_x[(data$treatment==1) & (data$period==x)],
                                                        data$weights[(data$treatment==1) & (data$period==x)]))
   u0_list <- lapply(1:J, function(x) weighted.mean(data$res_x[(data$treatment==0) & (data$period==x)],
@@ -218,12 +217,6 @@ plug_in_cov <- function(data, residual, weights, I, J, I_tr_seq, I_ct_seq, I_a) 
   wj1 = tapply(data$weights[data$treatment==1], data$period[data$treatment==1], sum) / I_tr_seq
   wj0 = tapply(data$weights[data$treatment==0], data$period[data$treatment==0], sum) / I_ct_seq
   
-  # debugging
-  # print(u1)
-  # print(u0)
-  # print(wj1)
-  # print(wj0)
-  
   cluster_cov_ar <- array(NA, dim = c(J+1, J, J))
   for (a in 1:(J+1)) {
     data_a <- data[data$schedule==a,]
@@ -232,12 +225,6 @@ plug_in_cov <- function(data, residual, weights, I, J, I_tr_seq, I_ct_seq, I_a) 
                        summarise(mean_res_x = weighted.mean(res_x, weights),
                                  w_ij = sum(weights)))
     uj_mean_a = u1*(a<=c(1:J)) + u0*(a>c(1:J))
-    
-    # uj_mean_a_list <- lapply(2:(J-1), function(x) weighted.mean(data_a$res_x[data_a$period==x],
-    #                                                             data_a$weights[data_a$period==x]))
-    # uj_mean_a = unlist(uj_mean_a_list)
-    
-    # wja = tapply(data_a$weights, data_a$period, sum) / 10
     
     cluster_a_mat_list <- lapply(unique(data_a_ij$cluster), function(x) {
       data_a_ij_tmp <- data_a_ij[data_a_ij$cluster==x,]
@@ -256,8 +243,6 @@ plug_in_cov <- function(data, residual, weights, I, J, I_tr_seq, I_ct_seq, I_a) 
 
   }
   cov_mat <- apply(cluster_cov_ar, c(2,3), sum)
-  # varpi <- tapply(data$weights, data$period, sum) / sum(data$weights)
-  # var_out <- c(varpi %*% cov_mat %*% varpi)
   
   return(cov_mat)
 }
@@ -342,11 +327,9 @@ vcov_CR_pseudo <- function (obj, cluster, type, target = NULL, inverse_var = FAL
                     u = U_list)
     M_U <- matrix_power(Reduce("+", UWU_list), p = -1)
   }
-  # fix this line
-  # Specify the package and function name
+
   package_name <- "clubSandwich"
   
-  # Get the function from the package
   if (type == "CR3") {
     adjustments <- do.call(pseudo.CR3, args = mget(names(formals(pseudo.CR3))))
   } else {
@@ -404,7 +387,6 @@ pseudo.CR3 <- function (X_list, XW_list)
   XWX_sum <- Reduce("+", XWX_list)
   
   # Replace chol2inv with generalized inverse using MASS::ginv
-  
   M <- MASS::ginv(XWX_sum) # Use generalized inverse instead of chol2inv
   
   # Call IH_jj_list function
@@ -412,4 +394,128 @@ pseudo.CR3 <- function (X_list, XW_list)
   
   # Apply generalized inverse instead of solve
   lapply(IH_jj, ginv)
+}
+
+cluster_average_processing <- function(data, Ij = NA) {
+  # number of clusters
+  clusters <- as.integer(unique(data$cluster))
+  I <- length(unique(data$cluster))
+  # number of periods
+  # assume periods numbered 0 thru J+1
+  J <- max(data$period) - 1
+  periods <- 1:J
+  
+  # initialize Ij
+  if(is.na(Ij)) {
+    result <- data %>%
+      filter(treatment == 1 & period != 0 & period != (J+1)) %>%
+      group_by(period) %>%
+      summarise(unique_clusters = n_distinct(cluster))
+    Ij <- result$unique_clusters
+    
+  }
+  
+  I_tr_seq <- Ij
+  I_ct_seq <- I-I_tr_seq
+  I_a <- I/(J+1)
+  
+  # discard pre and post rollout periods
+  data_middle <- data |> filter(period != 0 & period != (J+1))
+  data_middle$period <- as.factor(data_middle$period)
+  data_middle$period <- as.numeric(as.character(data_middle$period))
+  data_middle$weights <- 1
+  varpi <- tapply(data_middle$weights, data_middle$period, sum) / sum(data_middle$weights)
+  
+  
+  # Get the names of the original covariate columns
+  original_cols <- colnames(data)[!(colnames(data) %in% 
+                                             c("cluster", "period", "weights", "D",
+                                               "treatment", "outcome", "schedule"))]
+  
+  # Create a list of centered column names
+  centered_cols <- paste0("centered_", original_cols)
+  
+  # Aggregate to cluster-period level:
+  # - covariates: cluster-period mean minus period mean
+  # - outcome: cluster-period mean
+  # - weights: number of individuals in the cluster-period
+  cluster_period_data <- data %>%
+    group_by(period) %>%
+    mutate(across(all_of(original_cols),
+                  ~ .x - mean(.x, na.rm = TRUE),
+                  .names = "centered_{col}")) %>%
+    ungroup() %>%
+    group_by(cluster, period) %>%
+    summarise(
+      across(all_of(paste0("centered_", original_cols)), ~ mean(.x, na.rm = TRUE)),
+      outcome   = mean(outcome, na.rm = TRUE),
+      treatment = first(treatment),
+      weights   = n(),
+      .groups   = "drop"
+    )
+  return(list(data = cluster_period_data, varpi = varpi))
+  
+}
+
+scaled_cluster_total_processing <- function(data, Ij = NA) {
+  # number of clusters
+  clusters <- as.integer(unique(data$cluster))
+  I <- length(unique(data$cluster))
+  # number of periods
+  # assume periods numbered 0 thru J+1
+  J <- max(data$period) - 1
+  periods <- 1:J
+  
+  # initialize Ij
+  if(is.na(Ij)) {
+    result <- data %>%
+      filter(treatment == 1 & period != 0 & period != (J+1)) %>%
+      group_by(period) %>%
+      summarise(unique_clusters = n_distinct(cluster))
+    Ij <- result$unique_clusters
+  }
+  
+  I_tr_seq <- Ij
+  I_ct_seq <- I - I_tr_seq
+  I_a <- I / (J + 1)
+  
+
+    
+  # discard pre and post rollout periods
+  data_middle <- data |> filter(period != 0 & period != (J+1))
+  data_middle$period <- as.factor(data_middle$period)
+  data_middle$period <- as.numeric(as.character(data_middle$period))
+  data_middle$weights <- 1
+  varpi <- tapply(data_middle$weights, data_middle$period, sum) / sum(data_middle$weights)
+  
+  # Get the names of the original covariate columns
+  original_cols <- colnames(data)[!(colnames(data) %in% 
+                                             c("cluster", "period",
+                                               "treatment", "outcome", "schedule"))]
+  
+  # Compute scaling factor: I * (n_ij / N_j)
+  # where n_ij = individuals in cluster i period j, N_j = total individuals in period j
+  scaled_cluster_period_data <- data %>%
+    group_by(period) %>%
+    mutate(
+      N_j = n(),
+      across(all_of(original_cols),
+             ~ .x - mean(.x, na.rm = TRUE),
+             .names = "centered_{col}")
+    ) %>%
+    ungroup() %>%
+    group_by(cluster, period) %>%
+    mutate(n_ij = n()) %>%
+    ungroup() %>%
+    group_by(cluster, period) %>%
+    summarise(
+      across(all_of(paste0("centered_", original_cols)),
+             ~ sum(.x, na.rm = TRUE) * I  / first(N_j)),
+      outcome   = sum(outcome, na.rm = TRUE) * I  / first(N_j),
+      treatment = first(treatment),
+      weights   = 1,
+      .groups   = "drop"
+    )
+  
+  return(list(data = scaled_cluster_period_data, varpi = varpi))
 }

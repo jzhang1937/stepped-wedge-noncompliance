@@ -3,7 +3,7 @@ library(ivmodel)
 source("estimator_helpers.R")
 # implement unadjusted estimator from Chen and Li
 unadjusted_ANCOVA <- function(data, Ij = NA, estimand = "ind",
-                              alpha = 0.05, variance = "DB") {
+                              alpha = 0.05, varpi = NA) {
   # number of clusters
   clusters <- as.integer(unique(data$cluster))
   I <- length(unique(data$cluster))
@@ -80,7 +80,9 @@ unadjusted_ANCOVA <- function(data, Ij = NA, estimand = "ind",
   data_middle$period <- as.numeric(as.character(data_middle$period))
   
   # compute the point estimate
-  varpi <- tapply(data_middle$weights, data_middle$period, sum) / sum(data_middle$weights)
+  if (any(is.na(varpi))) {
+    varpi <- tapply(data_middle$weights, data_middle$period, sum) / sum(data_middle$weights)
+  }
   point_estimate <- coef(model)[(J+1):(2*J)]%*%varpi
   
   # variance estimation
@@ -102,7 +104,7 @@ unadjusted_ANCOVA <- function(data, Ij = NA, estimand = "ind",
   }, silent = FALSE)
   
   if (inherits(covCR3, "try-error")) {
-    print("CR3 fail")
+    print("CR3 fail, using psuedoinverse")
     covCR3 <- try({
       vcovCR.pseudo.lm(model, cluster = data_middle$cluster, type = "CR3")[(J+1):(2*J),(J+1):(2*J)]
     }, silent = FALSE)
@@ -132,7 +134,7 @@ unadjusted_ANCOVA <- function(data, Ij = NA, estimand = "ind",
 
 # implement ANCOVAI from Chen and Li
 ANCOVAI <- function(data, Ij = NA, estimand = "ind",
-                              alpha = 0.05) {
+                              alpha = 0.05, varpi = NA) {
   # number of clusters
   clusters <- as.integer(unique(data$cluster))
   I <- length(unique(data$cluster))
@@ -235,7 +237,10 @@ ANCOVAI <- function(data, Ij = NA, estimand = "ind",
   
   # compute the point estimate
   x_size <- length(centered_column_names)
-  varpi <- tapply(data_middle$weights, data_middle$period, sum) / sum(data_middle$weights)
+  # compute the point estimate
+  if (any(is.na(varpi))) {
+    varpi <- tapply(data_middle$weights, data_middle$period, sum) / sum(data_middle$weights)
+  }
   point_estimate <- coef(model)[(x_size + J+1):(x_size + 2*J)]%*%varpi
   
   # variance estimation
@@ -261,7 +266,7 @@ ANCOVAI <- function(data, Ij = NA, estimand = "ind",
   }, silent = FALSE)
   
   if (inherits(covCR3, "try-error")) {
-    print("CR3 fail")
+    print("CR3 fail, using pseudoinverse")
     covCR3 <- try({
       vcovCR.pseudo.lm(model, cluster = data_middle$cluster, type = "CR3")[
         (x_size + J + 1):(x_size + 2 * J),
@@ -295,7 +300,7 @@ ANCOVAI <- function(data, Ij = NA, estimand = "ind",
 
 # implement ANCOVAIII from Chen and Li
 ANCOVAIII <- function(data, Ij = NA, estimand = "ind",
-                    alpha = 0.05) {
+                    alpha = 0.05, varpi = NA) {
   # number of clusters
   clusters <- as.integer(unique(data$cluster))
   I <- length(unique(data$cluster))
@@ -401,7 +406,10 @@ ANCOVAIII <- function(data, Ij = NA, estimand = "ind",
   
   # compute the point estimate
   x_size <- length(centered_column_names)
-  varpi <- tapply(data_middle$weights, data_middle$period, sum) / sum(data_middle$weights)
+  # compute the point estimate
+  if (any(is.na(varpi))) {
+    varpi <- tapply(data_middle$weights, data_middle$period, sum) / sum(data_middle$weights)
+  }
   point_estimate <- coef(model)[(2 * x_size + J+1):(2 * x_size + 2*J)]%*%varpi
   
   # variance estimation
@@ -427,7 +435,7 @@ ANCOVAIII <- function(data, Ij = NA, estimand = "ind",
   }, silent = FALSE)
   
   if (inherits(covCR3, "try-error")) {
-    print("CR3 fail")
+    print("CR3 fail, using pseudoinverse")
     covCR3 <- try({
       vcovCR.pseudo.lm(model, cluster = data_middle$cluster, type = "CR3")[
         (2 * x_size + J + 1):(2 * x_size + 2 * J),
@@ -503,7 +511,7 @@ stepped_wedge_HT <- function(data, Ij = NA, weights = NA,
   joint_p_scores_01 <- joint_p_scores_11
   joint_p_scores_00 <- joint_p_scores_11
   # number of subjects
-  N <- nrow(data)
+  N <- nrow(data %>% dplyr::filter(period != 0 & period != (J+1)))
 
   # initialize cluster sizes and  avg outcomes and treatments.
   N_ij <- matrix(NA, nrow = I, ncol = J)
@@ -774,7 +782,32 @@ ivmodel_estimator <- function(data, adjust = TRUE) {
   return(model)
 }
 
-aer_ivreg_estimator <- function(data, adjust = TRUE) {
-
+cluster_average_ANCOVAI <- function(data, Ij = NA, alpha = 0.05) {
+  cluster_average_data <- cluster_average_processing(data = data, Ij = Ij)
+  return(ANCOVAI(data = cluster_average_data$data, estimand = "neither", varpi = cluster_average_data$varpi))
 }
 
+cluster_scaled_ANCOVAI <- function(data, Ij = NA, alpha = 0.05) {
+  cluster_scaled_data <- scaled_cluster_total_processing(data = data, Ij = Ij)
+  return(ANCOVAI(data = cluster_scaled_data$data, estimand = "neither", varpi = cluster_scaled_data$varpi))
+}
+
+cluster_average_ANCOVAIII <- function(data, Ij = NA, alpha = 0.05) {
+  cluster_average_data <- cluster_average_processing(data = data, Ij = Ij)
+  return(ANCOVAIII(data = cluster_average_data$data, estimand = "neither", varpi = cluster_average_data$varpi))
+}
+
+cluster_scaled_ANCOVAIII <- function(data, Ij = NA, alpha = 0.05) {
+  cluster_scaled_data <- scaled_cluster_total_processing(data = data, Ij = Ij)
+  return(ANCOVAIII(data = cluster_scaled_data$data, estimand = "neither", varpi = cluster_scaled_data$varpi))
+}
+
+cluster_average_unadjusted_ANCOVA <- function(data, Ij = NA, alpha = 0.05) {
+  cluster_average_data <- cluster_average_processing(data = data, Ij = Ij)
+  return(unadjusted_ANCOVA(data = cluster_average_data$data, estimand = "neither", varpi = cluster_average_data$varpi))
+}
+
+cluster_scaled_unadjusted_ANCOVA <- function(data, Ij = NA, alpha = 0.05) {
+  cluster_scaled_data <- scaled_cluster_total_processing(data = data, Ij = Ij)
+  return(unadjusted_ANCOVA(data = cluster_scaled_data$data, estimand = "neither", varpi = cluster_scaled_data$varpi))
+}

@@ -10,7 +10,10 @@ folds = 10
 
 cluster_periods <- c("I11J10", "I12J5", "I30J5", "I60J5", "I90J5")
 HT_methods <- c("unadj_HT", "reg_adj_HT", "lmm_adj_HT", "reg_adj_full_HT") 
+HT_methods <- c("unadj_HT", "reg_adj_HT", "reg_adj_full_HT") 
 ANCOVA_methods <- c("unadj_ANCOVA", "ANCOVAI", "ANCOVAIII")
+avg_ANCOVA_methods <- c("avg_unadj_ANCOVA", "avg_ANCOVAI", "avg_ANCOVAIII")
+scaled_ANCOVA_methods <- c("scaled_unadj_ANCOVA", "scaled_ANCOVAI", "scaled_ANCOVAIII")
 ivmodel_methods <- c("unadj_ivmodel", "adj_ivmodel")
 inf_vector <- c("TRUE", "FALSE")
 
@@ -217,4 +220,172 @@ ivmodel_summary <- ivmodel_summary %>%
 
 # make latex table
 print(xtable(ivmodel_summary, digits = c(0, 0, 0, 0, 3, 3, 3, 3, 3, 3)), type = "latex",
+      include.rownames = FALSE) 
+
+# load in avg ANCOVA results
+avg_ANCOVA_list <- list()
+for (cluster_period in cluster_periods) {
+  for (method in avg_ANCOVA_methods) {
+    for (informative in inf_vector) {
+      sim_name <- paste(cluster_period, method, informative, sep = "_")
+      results_dir <- paste0("simulations/results/", sim_name)
+      current_rds <- readRDS(paste0(results_dir, "/", sim_name, "_results.rds"))
+      current_df <- melt(current_rds)
+      colnames(current_df) <- column_names
+      current_df$informative <- informative
+      current_df$method <- method
+      current_df$clusters <- as.numeric(sub(".*I(\\d+)J.*", "\\1", cluster_period))
+      avg_ANCOVA_list[[length(avg_ANCOVA_list) + 1]] <- current_df
+      
+    }
+  }
+}
+avg_ANCOVA_list_df <- do.call(rbind, avg_ANCOVA_list) |> pivot_wider(names_from = metric, values_from = value)
+
+# process function
+summarise_results_ANCOVA <- function(data) {
+  data <- data |> mutate(CR0.typeI = abs(CR0.deviate) > deviate_threshold,
+                         CR3.typeI = abs(CR3.deviate) > deviate_threshold,
+                         DB.typeI = abs(DB.deviate) > deviate_threshold,
+                         CR3.typeI.t = abs(CR3.deviate) > qt(1 - alpha / 2, df = clusters - 2),
+                         CR0.power = abs(CR0.zero.deviate) > deviate_threshold,
+                         CR3.power = abs(CR3.zero.deviate) > deviate_threshold,
+                         CR3.power.t = abs(CR3.zero.deviate) > qt(1 - alpha / 2, df = clusters - 2),
+                         DB.power = abs(DB.zero.deviate) > deviate_threshold,
+                         bias = point.est - true.lambda,
+                         squared_bias = (point.est - true.lambda)^2 )
+  summary_data <- data |> group_by(`cluster-period`, method, informative) |> summarize(mean.bias = mean(bias),
+                                                                                       mse = mean(squared_bias),
+                                                                                       CR0.type.I.rate = mean(CR0.typeI),
+                                                                                       CR3.type.I.rate = ifelse(sum(!is.na(CR3.typeI)) > 0, mean(CR3.typeI, na.rm = TRUE), NA),
+                                                                                       proportion.na.CR3.typeI = sum(is.na(CR3.typeI)) / n(), 
+                                                                                       DB.type.I.rate = mean(DB.typeI),
+                                                                                       CR0.power.rate = mean(CR0.power),
+                                                                                       CR3.power.rate = ifelse(sum(!is.na(CR3.power)) > 0, mean(CR3.power, na.rm = TRUE), NA),
+                                                                                       proportion.na.CR3.power = sum(is.na(CR3.power)) / n(), 
+                                                                                       DB.power.rate = mean(DB.power))
+  return(list(data = data, summary_data = summary_data))
+}
+
+# process function
+summarise_results_ANCOVA_no_na <- function(data) {
+  data <- data |> mutate(CR0.typeI = abs(CR0.deviate) > deviate_threshold,
+                         CR3.typeI = abs(CR3.deviate) > deviate_threshold,
+                         DB.typeI = abs(DB.deviate) > deviate_threshold,
+                         CR3.typeI.t = ifelse(is.na(abs(CR3.deviate) > qt(1 - alpha / 2, df = clusters - 2)), 0, 
+                                              abs(CR3.deviate) > qt(1 - alpha / 2, df = clusters - 2)),
+                         CR0.power = abs(CR0.zero.deviate) > deviate_threshold,
+                         CR3.power = abs(CR3.zero.deviate) > deviate_threshold,
+                         CR3.power.t = ifelse(is.na(abs(CR3.zero.deviate) > qt(1 - alpha / 2, df = clusters - 2)), 0, 
+                                              abs(CR3.zero.deviate) > qt(1 - alpha / 2, df = clusters - 2)),
+                         DB.power = abs(DB.zero.deviate) > deviate_threshold,
+                         bias = point.est - true.lambda,
+                         squared_bias = (point.est - true.lambda)^2 )
+  summary_data <- data |> group_by(`cluster-period`, method, informative) |> summarize(mean.bias = mean(bias),
+                                                                                       mse = mean(squared_bias),
+                                                                                       CR0.type.I.rate = mean(CR0.typeI),
+                                                                                       CR3.type.I.rate = mean(CR3.typeI, na.rm = TRUE),
+                                                                                       CR3.type.I.t.rate = mean(CR3.typeI.t, na.rm = TRUE),
+                                                                                       DB.type.I.rate = mean(DB.typeI),
+                                                                                       CR0.power.rate = mean(CR0.power),
+                                                                                       CR3.power.rate = mean(CR3.power, na.rm = TRUE),
+                                                                                       CR3.power.t.rate = mean(CR3.power.t, na.rm = TRUE),
+                                                                                       DB.power.rate = mean(DB.power))
+  return(list(data = data, summary_data = summary_data))
+}
+avg_ANCOVA_list_object <- summarise_results_ANCOVA_no_na(avg_ANCOVA_list_df)
+# avg_ANCOVA_list_object <- summarise_results_ANCOVA(avg_ANCOVA_list_df)
+avg_ANCOVA_list_results <- avg_ANCOVA_list_object$data
+avg_ANCOVA_list_summary <- avg_ANCOVA_list_object$summary_data
+
+avg_ANCOVA_list_summary <- avg_ANCOVA_list_summary %>%
+  arrange(desc(informative))
+
+
+# make latex table
+print(xtable(avg_ANCOVA_list_summary, digits = c(0, 0, 0, 0, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3)), type = "latex",
+      include.rownames = FALSE) 
+
+# load in scaled ANCOVA results
+scaled_ANCOVA_list <- list()
+for (cluster_period in cluster_periods) {
+  for (method in scaled_ANCOVA_methods) {
+    for (informative in inf_vector) {
+      sim_name <- paste(cluster_period, method, informative, sep = "_")
+      results_dir <- paste0("simulations/results/", sim_name)
+      current_rds <- readRDS(paste0(results_dir, "/", sim_name, "_results.rds"))
+      current_df <- melt(current_rds)
+      colnames(current_df) <- column_names
+      current_df$informative <- informative
+      current_df$method <- method
+      current_df$clusters <- as.numeric(sub(".*I(\\d+)J.*", "\\1", cluster_period))
+      scaled_ANCOVA_list[[length(scaled_ANCOVA_list) + 1]] <- current_df
+      
+    }
+  }
+}
+scaled_ANCOVA_list_df <- do.call(rbind, scaled_ANCOVA_list) |> pivot_wider(names_from = metric, values_from = value)
+
+# process function
+summarise_results_ANCOVA <- function(data) {
+  data <- data |> mutate(CR0.typeI = abs(CR0.deviate) > deviate_threshold,
+                         CR3.typeI = abs(CR3.deviate) > deviate_threshold,
+                         DB.typeI = abs(DB.deviate) > deviate_threshold,
+                         CR3.typeI.t = abs(CR3.deviate) > qt(1 - alpha / 2, df = clusters - 2),
+                         CR0.power = abs(CR0.zero.deviate) > deviate_threshold,
+                         CR3.power = abs(CR3.zero.deviate) > deviate_threshold,
+                         CR3.power.t = abs(CR3.zero.deviate) > qt(1 - alpha / 2, df = clusters - 2),
+                         DB.power = abs(DB.zero.deviate) > deviate_threshold,
+                         bias = point.est - true.lambda,
+                         squared_bias = (point.est - true.lambda)^2 )
+  summary_data <- data |> group_by(`cluster-period`, method, informative) |> summarize(mean.bias = mean(bias),
+                                                                                       mse = mean(squared_bias),
+                                                                                       CR0.type.I.rate = mean(CR0.typeI),
+                                                                                       CR3.type.I.rate = ifelse(sum(!is.na(CR3.typeI)) > 0, mean(CR3.typeI, na.rm = TRUE), NA),
+                                                                                       proportion.na.CR3.typeI = sum(is.na(CR3.typeI)) / n(), 
+                                                                                       DB.type.I.rate = mean(DB.typeI),
+                                                                                       CR0.power.rate = mean(CR0.power),
+                                                                                       CR3.power.rate = ifelse(sum(!is.na(CR3.power)) > 0, mean(CR3.power, na.rm = TRUE), NA),
+                                                                                       proportion.na.CR3.power = sum(is.na(CR3.power)) / n(), 
+                                                                                       DB.power.rate = mean(DB.power))
+  return(list(data = data, summary_data = summary_data))
+}
+
+# process function
+summarise_results_ANCOVA_no_na <- function(data) {
+  data <- data |> mutate(CR0.typeI = abs(CR0.deviate) > deviate_threshold,
+                         CR3.typeI = abs(CR3.deviate) > deviate_threshold,
+                         DB.typeI = abs(DB.deviate) > deviate_threshold,
+                         CR3.typeI.t = ifelse(is.na(abs(CR3.deviate) > qt(1 - alpha / 2, df = clusters - 2)), 0, 
+                                              abs(CR3.deviate) > qt(1 - alpha / 2, df = clusters - 2)),
+                         CR0.power = abs(CR0.zero.deviate) > deviate_threshold,
+                         CR3.power = abs(CR3.zero.deviate) > deviate_threshold,
+                         CR3.power.t = ifelse(is.na(abs(CR3.zero.deviate) > qt(1 - alpha / 2, df = clusters - 2)), 0, 
+                                              abs(CR3.zero.deviate) > qt(1 - alpha / 2, df = clusters - 2)),
+                         DB.power = abs(DB.zero.deviate) > deviate_threshold,
+                         bias = point.est - true.lambda,
+                         squared_bias = (point.est - true.lambda)^2 )
+  summary_data <- data |> group_by(`cluster-period`, method, informative) |> summarize(mean.bias = mean(bias),
+                                                                                       mse = mean(squared_bias),
+                                                                                       CR0.type.I.rate = mean(CR0.typeI),
+                                                                                       CR3.type.I.rate = mean(CR3.typeI, na.rm = TRUE),
+                                                                                       CR3.type.I.t.rate = mean(CR3.typeI.t, na.rm = TRUE),
+                                                                                       DB.type.I.rate = mean(DB.typeI),
+                                                                                       CR0.power.rate = mean(CR0.power),
+                                                                                       CR3.power.rate = mean(CR3.power, na.rm = TRUE),
+                                                                                       CR3.power.t.rate = mean(CR3.power.t, na.rm = TRUE),
+                                                                                       DB.power.rate = mean(DB.power))
+  return(list(data = data, summary_data = summary_data))
+}
+scaled_ANCOVA_list_object <- summarise_results_ANCOVA_no_na(scaled_ANCOVA_list_df)
+# scaled_ANCOVA_list_object <- summarise_results_ANCOVA(scaled_ANCOVA_list_df)
+scaled_ANCOVA_list_results <- scaled_ANCOVA_list_object$data
+scaled_ANCOVA_list_summary <- scaled_ANCOVA_list_object$summary_data
+
+scaled_ANCOVA_list_summary <- scaled_ANCOVA_list_summary %>%
+  arrange(desc(informative))
+
+
+# make latex table
+print(xtable(scaled_ANCOVA_list_summary, digits = c(0, 0, 0, 0, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3)), type = "latex",
       include.rownames = FALSE) 
