@@ -1,15 +1,4 @@
 #!/bin/bash
-#
-#SBATCH --mail-user=jeffzhang@cs.uchicago.edu
-#SBATCH --mail-type=FAIL
-#SBATCH --output=/home/jeffzhang/slurm/out/%j.%N.stdout
-#SBATCH --error=/home/jeffzhang/slurm/out/%j.%N.stderr
-#SBATCH --chdir=/home/jeffzhang/slurm
-#SBATCH --partition=general
-#SBATCH --nodes=1
-#SBATCH --ntasks=1
-#SBATCH --mem-per-cpu=500
-#SBATCH --time=15:00
 
 # Check if the R script is provided as the first argument
 if [ -z "$1" ]; then
@@ -30,7 +19,7 @@ for arg1 in "${ARG1_CHOICES[@]}"; do
   for arg2 in "${ARG2_CHOICES[@]}"; do
     for arg3 in "${ARG3_CHOICES[@]}"; do
       # Run each combination in the background
-      sbatch --mem-per-cpu=8G --time=12:00:00 --partition=general ~/code/stepped-wedge-noncompliance/simulations/run_r_script_args_slurm.sh "$R_SCRIPT" "$arg1" "$arg2" "$arg3"
+      ~/code/stepped-wedge-noncompliance/simulations/run_r_script_args.sh "$R_SCRIPT" "$arg1" "$arg2" "$arg3"
     done
   done
 done

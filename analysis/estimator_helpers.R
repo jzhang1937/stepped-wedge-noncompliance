@@ -327,9 +327,11 @@ vcov_CR_pseudo <- function (obj, cluster, type, target = NULL, inverse_var = FAL
                     u = U_list)
     M_U <- matrix_power(Reduce("+", UWU_list), p = -1)
   }
-
+  # fix this line
+  # Specify the package and function name
   package_name <- "clubSandwich"
   
+  # Get the function from the package
   if (type == "CR3") {
     adjustments <- do.call(pseudo.CR3, args = mget(names(formals(pseudo.CR3))))
   } else {
@@ -387,6 +389,7 @@ pseudo.CR3 <- function (X_list, XW_list)
   XWX_sum <- Reduce("+", XWX_list)
   
   # Replace chol2inv with generalized inverse using MASS::ginv
+  
   M <- MASS::ginv(XWX_sum) # Use generalized inverse instead of chol2inv
   
   # Call IH_jj_list function
@@ -437,7 +440,7 @@ cluster_average_processing <- function(data, Ij = NA) {
   
   # Aggregate to cluster-period level:
   # - covariates: cluster-period mean minus period mean
-  # - outcome: cluster-period mean
+  # - outcome: simple cluster-period mean
   # - weights: number of individuals in the cluster-period
   cluster_period_data <- data %>%
     group_by(period) %>%
@@ -490,7 +493,7 @@ scaled_cluster_total_processing <- function(data, Ij = NA) {
   
   # Get the names of the original covariate columns
   original_cols <- colnames(data)[!(colnames(data) %in% 
-                                             c("cluster", "period",
+                                             c("cluster", "period", "weights", "D",
                                                "treatment", "outcome", "schedule"))]
   
   # Compute scaling factor: I * (n_ij / N_j)

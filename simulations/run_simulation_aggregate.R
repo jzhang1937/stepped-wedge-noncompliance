@@ -6,9 +6,9 @@ informative <- as.logical(args[3])
 
 # Stepped-wedge simulation
 library(dplyr)
-source("simulation_helpers.R")
-source("estimator_helpers.R")
-source("estimators.R") 
+source("functions/simulation_helpers.R")
+source("functions/estimator_helpers.R")
+source("functions/estimators.R") 
 
 # name
 sim_name <- paste(cluster_period, method, informative, sep = "_")

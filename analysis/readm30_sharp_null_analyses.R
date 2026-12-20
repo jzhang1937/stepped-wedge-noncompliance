@@ -4,7 +4,7 @@ library(xtable)
 source("estimators.R")
 source("estimator_helpers.R")
 
-redat= read.csv('../AnalysisFile.csv')
+redat= read.csv('AnalysisFile.csv')
 
 ### mITT sample analysis
 re_mitt=redat[redat$mITT==1,]

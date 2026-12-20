@@ -1,0 +1,18 @@
+"variable","description","type","units","min","max","n_missing"
+"id_site","Site (cluster) identifier","categorical","",1,11,0
+"step","Time period of the stepped-wedge rollout","ordinal","",1,12,0
+"intervention","Assigned randomized intervention","binary","",0,1,0
+"mITT","In the relevant sample","binary","",0,1,0
+"noted_consult","Patient had a consult (treatment received)","binary","",0,1,0
+"readmcount30","Number of readmissions within 30 days","count","readmissions",0,4,0
+"new_death_dispo_add","Patient died","binary","",0,1,0
+"outcome_los_hrs_add","Length of stay","continuous","hours",4.5,1751.6,0
+"age","Patient age","continuous","years",65,100,0
+"mari_cat","Marital status category","categorical","",1,3,200
+"admi_cat","Admission category","categorical","",1,3,0
+"elixscore_ahrq","Elixhauser score","continuous","points",-25,54,200
+"sample_dem","Dementia","binary","",0,1,0
+"sample_esrd","ESRD","binary","",0,1,0
+"sample_copd","COPD","binary","",0,1,0
+"mITT_TimeSince1st","Time since first enrollment","continuous","days",0,720,0
+"enrolled_icu","Patient was in an intensive care unit at enrollment","binary","",0,1,0

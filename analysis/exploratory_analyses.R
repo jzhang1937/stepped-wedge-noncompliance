@@ -11,7 +11,7 @@ library(tibble)
 source("estimators.R")
 source("estimator_helpers.R")
 
-redat= read.csv('../AnalysisFile.csv')
+redat= read.csv('AnalysisFile.csv')
 
 ### mITT sample analysis
 re_mitt=redat[redat$mITT==1,]
@@ -19,6 +19,7 @@ re_mitt=redat[redat$mITT==1,]
 
 ### ranking death at 99th percentile ~ 26 days
 re_mitt$ranked_los= ifelse(re_mitt$new_death_dispo_add==1,quantile(re_mitt$outcome_los_hrs_add, probs = 0.99),re_mitt$outcome_los_hrs_add)
+
 re_mitt$time= as.factor(re_mitt$step)
 re_mitt$intervention=relevel(as.factor(re_mitt$intervention), ref='0')
 
@@ -32,13 +33,11 @@ data <- re_mitt %>% mutate(time = as.numeric(time) - 1) %>%
 
 # Extract relevant covariates and the treatment.
 # intervention is the treatment
-# Extract smaller set of relevant covariates and the treatment based on PI input
 relevant <- c("treatment","D","outcome","cluster","age","mari_cat","admi_cat","elixscore_ahrq","sample_dem","sample_esrd","sample_copd","mITT_TimeSince1st","enrolled_icu", "period")
 
 clean_data <- cbind(data[,relevant])
 clean_data <- na.omit(clean_data)
 clean_data$treatment <- as.numeric(clean_data$treatment)
-
 
 covariates <- c("age","admi_cat","elixscore_ahrq","sample_dem","sample_esrd","sample_copd","mITT_TimeSince1st","enrolled_icu")
 
@@ -145,7 +144,7 @@ treated_outcome_results <- map_dfr(outcomes, function(.outcome) {
   robust_vcov <- clubSandwich::vcovCR(model, cluster = treated_rollout$cluster, type = "CR3")
   robust_model <- clubSandwich::coef_test(model, vcov = robust_vcov)
   
-  # Just filter directly — no need for broom::tidy()
+  # Filter directly 
   robust_model %>%
     as.data.frame() %>%
     tibble::rownames_to_column("term") %>%
@@ -172,7 +171,7 @@ treated_outcome_factor_time_on_results <- map_dfr(outcomes, function(.outcome) {
   robust_vcov <- clubSandwich::vcovCR(model, cluster = treated_rollout$cluster, type = "CR2")
   robust_model <- clubSandwich::coef_test(model, vcov = robust_vcov)
   
-  # Just filter directly — no need for broom::tidy()
+  # Filter directly 
   robust_model %>%
     as.data.frame() %>%
     tibble::rownames_to_column("term") %>%
@@ -182,15 +181,16 @@ treated_outcome_factor_time_on_results <- map_dfr(outcomes, function(.outcome) {
 saveRDS(treated_outcome_factor_time_on_results, "treated_test_factor_time_on_with_period.rds")
 
 # control 
-control_rollout <- data_raw |> filter(period != 0 & period != 11 & treatment == 0) |>
+control_rollout <- data_raw |> filter(period != 0 & period != 11 & treatment == 1) |>
   group_by(cluster) %>%
-  mutate(time_on_control = period) %>%
+  mutate(adopt = min(period),
+         time_until_treatment = adopt - period) %>%
   ungroup()
 
 control_outcome_results <- map_dfr(outcomes, function(.outcome) {
   
   # Define model formula
-  formula <- as.formula(paste(.outcome, "~ time_on_control + age + admi_cat2 +
+  formula <- as.formula(paste(.outcome, "~ time_until_treatment + as.factor(period) + age + admi_cat2 +
                                admi_cat31 + admi_cat32 + elixscore_ahrq + sample_dem +
                                sample_esrd + sample_copd + mITT_TimeSince1st + enrolled_icu"))
   
@@ -205,19 +205,19 @@ control_outcome_results <- map_dfr(outcomes, function(.outcome) {
   robust_vcov <- clubSandwich::vcovCR(model, cluster = control_rollout$cluster, type = "CR3")
   robust_model <- clubSandwich::coef_test(model, vcov = robust_vcov)
   
-  # Just filter directly — no need for broom::tidy()
+  # Filter directly
   robust_model %>%
     as.data.frame() %>%
     tibble::rownames_to_column("term") %>%
-    filter(grepl("time_on_control", term)) %>%
+    filter(grepl("time_until_treatment", term)) %>%
     mutate(outcome = .outcome)
 })
 saveRDS(control_outcome_results, "control_test_with_period.rds")
 
-control_outcome_factor_time_on_results <- map_dfr(outcomes, function(.outcome) {
+control_outcome_factor_time_until_results <- map_dfr(outcomes, function(.outcome) {
   
   # Define model formula
-  formula <- as.formula(paste(.outcome, "~ as.factor(time_on_control) + age + admi_cat2 +
+  formula <- as.formula(paste(.outcome, "~ as.factor(time_until_treatment) + as.factor(period) + age + admi_cat2 +
                                admi_cat31 + admi_cat32 + elixscore_ahrq + sample_dem +
                                sample_esrd + sample_copd + mITT_TimeSince1st + enrolled_icu"))
   
@@ -232,11 +232,11 @@ control_outcome_factor_time_on_results <- map_dfr(outcomes, function(.outcome) {
   robust_vcov <- clubSandwich::vcovCR(model, cluster = control_rollout$cluster, type = "CR2")
   robust_model <- clubSandwich::coef_test(model, vcov = robust_vcov)
   
-  # Just filter directly — no need for broom::tidy()
+  # Filter directly
   robust_model %>%
     as.data.frame() %>%
     tibble::rownames_to_column("term") %>%
-    filter(grepl("time_on_control", term)) %>%
+    filter(grepl("time_until_treatment", term)) %>%
     mutate(outcome = .outcome)
 })
-saveRDS(control_outcome_factor_time_on_results, "control_test_factor_time_on_with_period.rds")
+saveRDS(control_outcome_factor_time_until_results, "control_test_factor_time_until_with_period.rds")

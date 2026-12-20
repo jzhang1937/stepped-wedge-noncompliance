@@ -80,7 +80,7 @@ ANCOVAI.point.est.confirm <- effect_ratio_test(data = data, test_function = ANCO
 ANCOVAI.point.est.confirm$CR3_deviate
 ANCOVAIII.point.est.confirm <- effect_ratio_test(data = data, test_function = ANCOVAIII, lambda = -0.02)
 ANCOVAIII.point.est.confirm$CR3_deviate
-unANCOVA.point.est.confirm <- effect_ratio_test(data = data, test_function = unadjusted_ANCOVA, lambda = 0.0078125)
+unANCOVA.point.est.confirm <- effect_ratio_test(data = data, test_function = unadjusted_ANCOVA, lambda = -0.064)
 unANCOVA.point.est.confirm$CR3_deviate
 
 # p-value for test at 0, one-sided

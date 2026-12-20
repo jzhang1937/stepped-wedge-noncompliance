@@ -19,7 +19,7 @@ for arg1 in "${ARG1_CHOICES[@]}"; do
   for arg2 in "${ARG2_CHOICES[@]}"; do
     for arg3 in "${ARG3_CHOICES[@]}"; do
       # Run each combination in the background
-      qsub -l m_mem_free=8G simulations/run_r_script_args.sh "$R_SCRIPT" "$arg1" "$arg2" "$arg3"
+      ~/code/stepped-wedge-noncompliance/simulations/run_r_script_args.sh "$R_SCRIPT" "$arg1" "$arg2" "$arg3"
     done
   done
 done

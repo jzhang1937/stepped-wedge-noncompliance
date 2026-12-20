@@ -3,7 +3,7 @@ library(dplyr)
 library(gridExtra)
 
 # Sensitivity heatmap function
-# Complier average treatment effect sensitivity function: corrected(x) = (1 - gamma) * x - gamma * SATE_D
+# Complier average treatment effect sensitivity function: corrected(x) = (1 - gamma) * x + gamma * SATE_D
 #
 # x_est        : point estimate
 # x_lo         : CI lower bound
@@ -15,7 +15,7 @@ library(gridExtra)
 
 sensitivity_heatmap <- function(x_est, x_lo, x_hi, gamma_range, sated_range) {
   
-  correct <- function(x, gamma, sate_d) (1 - gamma) * x - gamma * sate_d
+  correct <- function(x, gamma, sate_d) (1 - gamma) * x + gamma * sate_d
   
   grid <- expand.grid(gamma = gamma_range, SATE_D = sated_range) %>%
     mutate(
@@ -85,7 +85,7 @@ plot_los <- sensitivity_heatmap(
   x_lo        = -0.46,
   x_hi        =  0.00,
   gamma_range = seq(0, 0.2,  length.out = 50),
-  sated_range = seq(-2, 0, length.out = 50)
+  sated_range = seq(0, 2, length.out = 50)
 )
 
 los_fig <- gridExtra::grid.arrange(plot_los$p1, plot_los$p2, ncol = 2)
@@ -98,7 +98,7 @@ plot_readm <- sensitivity_heatmap(
   x_lo        = -0.11,
   x_hi        =  0.03,
   gamma_range = seq(0, 0.1,  length.out = 50),
-  sated_range = seq(-1, 0, length.out = 50)
+  sated_range = seq(0, 1, length.out = 50)
 )
 
 readm_fig <- gridExtra::grid.arrange(plot_readm$p1, plot_readm$p2, ncol = 2)

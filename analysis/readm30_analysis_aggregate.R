@@ -11,7 +11,7 @@ library(tibble)
 source("estimators.R")
 source("estimator_helpers.R")
 
-redat= read.csv('../AnalysisFile.csv')
+redat= read.csv('AnalysisFile.csv')
 
 ### mITT sample analysis
 re_mitt=redat[redat$mITT==1,]
@@ -54,15 +54,22 @@ one_hot_covariate_matrix <- model.matrix(~ . - 1, data = covariate_matrix)
 # get rid of redundant categorical column to prevent collinear
 one_hot_covariate_matrix <- as.matrix(one_hot_covariate_matrix[,-which(colnames(one_hot_covariate_matrix) == "admi_cat1")])
 
+# Get rid of period mean
+df <- data.frame(cbind(one_hot_covariate_matrix, period = factor(clean_data$period)))
+demean_one_hot_covariate_matrix <- df %>% mutate(period = factor(period)) %>%
+  group_by(period) %>%
+  mutate_at(vars(-period), funs(. - mean(.)))
+demean_one_hot_covariate_matrix = as.matrix(demean_one_hot_covariate_matrix[,-which(colnames(demean_one_hot_covariate_matrix) == "period")])
+
 # bind the one_hot with the outcome, treatment.
 data <- data.frame(D = clean_data[,"D"], outcome = clean_data[,"outcome"] ,
                    treatment = clean_data[,"treatment"], period = clean_data[,"period"], cluster = clean_data[,"cluster"])
 data$treatment <- data$treatment - 1
-data <- bind_cols(data, one_hot_covariate_matrix)
+data <- bind_cols(data, demean_one_hot_covariate_matrix)
 
 covariate_names = colnames(data)[6:ncol(data)]
 
-# average cluster_average_ANCOVAI and ANCOVA III and unadjusted
+### cluster average ###
 source("estimators.R")
 source("estimator_helpers.R")
 
@@ -87,12 +94,8 @@ cluster_average_ANCOVAI.point.est.confirm <- effect_ratio_test(data = data, test
 cluster_average_ANCOVAI.point.est.confirm$CR3_deviate
 cluster_average_ANCOVAIII.point.est.confirm <- effect_ratio_test(data = data, test_function = cluster_average_ANCOVAIII, lambda = 0.047)
 cluster_average_ANCOVAIII.point.est.confirm$CR3_deviate
-unANCOVA.point.est.confirm <- effect_ratio_test(data = data, test_function = cluster_average_unadjusted_ANCOVA, lambda = -0.063)
+unANCOVA.point.est.confirm <- effect_ratio_test(data = data, test_function = cluster_average_unadjusted_ANCOVA, lambda = -0.064)
 unANCOVA.point.est.confirm$CR3_deviate
-
-pt(cluster_average_ANCOVAI.ITT$CR3_deviate, df = 11 - 2)
-pt(cluster_average_ANCOVAIII.ITT$CR3_deviate, df = 11 - 2)
-pt(unANCOVA.ITT$CR3_deviate, df = 11 - 2)
 
 # ANCOVA CIs
 threshold <- qt(1 - alpha / 2, df = 11 - 2)
@@ -142,4 +145,62 @@ unANCOVA.lower.ci.CR3.95$CR3_deviate
 cluster_scaled_ANCOVAI.ITT <- cluster_scaled_ANCOVAI(data = data_ITT)
 cluster_scaled_ANCOVAIII.ITT <- cluster_scaled_ANCOVAIII(data = data_ITT)
 cluster_scaled_unANCOVA.ITT <- cluster_scaled_unadjusted_ANCOVA(data = data_ITT)
+
+# ANCOVA point estimates
+cluster_scaled_ANCOVAI.point.est <- effect_ratio_point_estimate(data = data, test_function = cluster_scaled_ANCOVAI, 
+                                                                tol = 0.01, max_iter = 20, min = -1, max = 1)
+cluster_scaled_ANCOVAIII.point.est <- effect_ratio_point_estimate(data = data, test_function = cluster_scaled_ANCOVAIII,
+                                                                  tol = 0.01, max_iter = 20, min = -1, max = 1)
+unANCOVA.point.est <- effect_ratio_point_estimate(data = data, test_function = cluster_scaled_unadjusted_ANCOVA, 
+                                                  tol = 0.01, max_iter = 20, min = -1, max = 1)
+cluster_scaled_ANCOVAI.point.est.confirm <- effect_ratio_test(data = data, test_function = cluster_scaled_ANCOVAI, lambda = -0.249)
+cluster_scaled_ANCOVAI.point.est.confirm$CR3_deviate
+cluster_scaled_ANCOVAIII.point.est.confirm <- effect_ratio_test(data = data, test_function = cluster_scaled_ANCOVAIII, lambda = -0.218)
+cluster_scaled_ANCOVAIII.point.est.confirm$CR3_deviate
+unANCOVA.point.est.confirm <- effect_ratio_test(data = data, test_function = cluster_scaled_unadjusted_ANCOVA, lambda = -0.380)
+unANCOVA.point.est.confirm$CR3_deviate
+
+# ANCOVA CIs
+threshold <- qt(1 - alpha / 2, df = 11 - 2)
+threshold_90 <- qt(1 - 0.1 / 2, df = 11 - 2)
+
+# cluster_scaled_ANCOVAI
+# 90%
+cluster_scaled_ANCOVAI.upper.ci.CR3.90 <- effect_ratio_test(data = data, test_function = cluster_scaled_ANCOVAI, lambda = 0.199)
+cluster_scaled_ANCOVAI.upper.ci.CR3.90$CR3_deviate
+cluster_scaled_ANCOVAI.lower.ci.CR3.90 <- effect_ratio_test(data = data, test_function = cluster_scaled_ANCOVAI, lambda = -1.963)
+cluster_scaled_ANCOVAI.lower.ci.CR3.90$CR3_deviate
+# 95%
+cluster_scaled_ANCOVAI.upper.ci.CR3.95 <- effect_ratio_test(data = data, test_function = cluster_scaled_ANCOVAI, lambda = 0.264)
+cluster_scaled_ANCOVAI.upper.ci.CR3.95$CR3_deviate
+cluster_scaled_ANCOVAI.lower.ci.CR3.95 <- effect_ratio_test(data = data, test_function = cluster_scaled_ANCOVAI, lambda = -3.648)
+cluster_scaled_ANCOVAI.lower.ci.CR3.95$CR3_deviate
+
+# cluster_scaled_ANCOVAIII
+# 90%
+cluster_scaled_ANCOVAIII.upper.ci.CR3.90 <- effect_ratio_test(data = data, test_function = cluster_scaled_ANCOVAIII, lambda = 0.217)
+cluster_scaled_ANCOVAIII.upper.ci.CR3.90$CR3_deviate
+cluster_scaled_ANCOVAIII.lower.ci.CR3.90 <- effect_ratio_test(data = data, test_function = cluster_scaled_ANCOVAIII, lambda = -1.18)
+cluster_scaled_ANCOVAIII.lower.ci.CR3.90$CR3_deviate
+
+# 95%
+  cluster_scaled_ANCOVAIII.upper.ci.CR3.95 <- effect_ratio_test(data = data, test_function = cluster_scaled_ANCOVAIII, lambda = 0.342)
+cluster_scaled_ANCOVAIII.upper.ci.CR3.95$CR3_deviate
+cluster_scaled_ANCOVAIII.lower.ci.CR3.95 <- effect_ratio_test(data = data, test_function = cluster_scaled_ANCOVAIII, lambda = -1.761)
+cluster_scaled_ANCOVAIII.lower.ci.CR3.95$CR3_deviate
+
+# unadjusted ANCOVA
+# 90%
+unANCOVA.upper.ci.CR3.90 <- effect_ratio_test(data = data, test_function = cluster_scaled_unadjusted_ANCOVA, lambda = 0.162)
+unANCOVA.upper.ci.CR3.90$CR3_deviate
+unANCOVA.lower.ci.CR3.90 <- effect_ratio_test(data = data, test_function = cluster_scaled_unadjusted_ANCOVA, lambda = -1.361)
+unANCOVA.lower.ci.CR3.90$CR3_deviate
+
+# 95%
+unANCOVA.upper.ci.CR3.95 <- effect_ratio_test(data = data, test_function = cluster_scaled_unadjusted_ANCOVA, lambda = 0.277)
+unANCOVA.upper.ci.CR3.95$CR3_deviate
+unANCOVA.lower.ci.CR3.95 <- effect_ratio_test(data = data, test_function = cluster_scaled_unadjusted_ANCOVA, lambda = -1.713)
+unANCOVA.lower.ci.CR3.95$CR3_deviate
+
+
 
